@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F7F8">
+  <title>UPI QR Generator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --red: #E53935;
+      --red-dark: #C62828;
+      --text: #171717;
+      --muted: #777777;
+      --border: #E9E9E9;
+      --page: #F7F7F8;
+      --white: #FFFFFF;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 38px 18px 28px;
+      background: var(--page);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { width: 100%; max-width: 480px; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 13px; margin: 0 0 25px 2px; }
+    .brand-mark {
+      width: 47px; height: 47px; flex: 0 0 47px;
+      display: grid; place-items: center; border-radius: 14px;
+      background: var(--red); color: white; font-size: 25px; font-weight: 750;
+      box-shadow: 0 5px 12px rgba(229,57,53,.16);
+    }
+    .brand-name { font-size: 18px; line-height: 1.25; font-weight: 750; letter-spacing: -.35px; }
+    .brand-subtitle { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+    .card {
+      background: var(--white); border: 1px solid var(--border); border-radius: 22px;
+      padding: 27px 26px 25px; box-shadow: 0 8px 28px rgba(20,20,20,.045);
+    }
+    h1 { margin: 0; font-size: 21px; letter-spacing: -.45px; line-height: 1.3; }
+    .intro { margin: 8px 0 23px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+    .field { margin: 0 0 18px; }
+    label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+    input {
+      width: 100%; height: 52px; border: 1px solid #DDDDDF; border-radius: 11px;
+      padding: 0 14px; background: white; color: var(--text); font: inherit; font-size: 15px;
+      outline: none; transition: border-color .16s, box-shadow .16s;
+    }
+    input::placeholder { color: #A4A4A8; }
+    input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229,57,53,.11); }
+    .amount-wrap { position: relative; }
+    .amount-wrap .currency {
+      position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+      color: #555; font-size: 15px; pointer-events: none;
+    }
+    .amount-wrap input { padding-left: 34px; }
+    .hint { margin: 7px 0 0; color: var(--muted); font-size: 11.8px; }
+    .alert {
+      display: none; margin: 0 0 16px; padding: 11px 13px; border: 1px solid #F4C7C5;
+      border-radius: 10px; background: #FFF3F2; color: #A92723; font-size: 12.8px; line-height: 1.5;
+    }
+    .alert.show { display: block; }
+    button {
+      border: 0; border-radius: 11px; min-height: 52px; padding: 0 16px;
+      font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: background .16s, transform .16s, box-shadow .16s;
+    }
+    button:focus-visible { outline: 3px solid rgba(229,57,53,.25); outline-offset: 2px; }
+    button:active { transform: translateY(1px); }
+    .generate { width: 100%; color: white; background: var(--red); box-shadow: 0 5px 12px rgba(229,57,53,.15); }
+    .generate:hover, .download:hover { background: var(--red-dark); }
+    .result {
+      display: none; margin-top: 23px; padding: 22px 15px 17px; text-align: center;
+      border: 1px solid var(--border); border-radius: 16px; background: #fff;
+    }
+    .result.show { display: block; animation: rise .35s ease both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+    .scan-title { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .result-amount { margin: 7px 0 4px; font-size: 29px; font-weight: 800; letter-spacing: -.8px; }
+    .result-upi { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .qr-frame {
+      width: 236px; height: 236px; max-width: 100%; margin: 20px auto 13px;
+      display: grid; place-items: center; padding: 10px; border: 1px solid #EEEEEE;
+      border-radius: 13px; background: white;
+    }
+    #qrcode { width: 216px; height: 216px; display: grid; place-items: center; }
+    #qrcode canvas, #qrcode img { display: block; width: 216px !important; height: 216px !important; }
+    .qr-help { max-width: 285px; margin: 0 auto; color: var(--muted); font-size: 11.8px; line-height: 1.5; }
+    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    .actions button { flex: 1; min-height: 45px; font-size: 12.5px; padding: 0 9px; }
+    .download { background: var(--red); color: white; }
+    .share { background: #F0F0F1; color: #333; }
+    .share:hover { background: #E7E7E8; }
+    .footer { margin: 17px 5px 0; color: #858589; text-align: center; font-size: 10.8px; line-height: 1.65; }
+    @media (max-width: 520px) {
+      body { padding: 25px 15px 23px; }
+      .card { padding: 23px 19px 21px; border-radius: 19px; }
+      .brand { margin-bottom: 21px; }
+      .result-amount { font-size: 27px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">₹</div>
+      <div>
+        <div class="brand-name">UPI QR Generator</div>
+        <div class="brand-subtitle">Create a payment QR in seconds</div>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="page-title">
+      <h1 id="page-title">Generate your QR</h1>
+      <p class="intro">Enter your UPI ID and the amount. Your payment QR will be generated instantly.</p>
+
+      <form id="qr-form" novalidate>
+        <div class="field">
+          <label for="upi">Your UPI ID</label>
+          <input id="upi" name="upi" type="text" placeholder="yourname@upi"
+                 autocomplete="off" autocapitalize="none" spellcheck="false"
+                 aria-describedby="error-message">
+        </div>
+        <div class="field">
+          <label for="amount">Payment amount</label>
+          <div class="amount-wrap">
+            <span class="currency" aria-hidden="true">₹</span>
+            <input id="amount" name="amount" type="number" inputmode="decimal"
+                   min="0.01" max="10000000" step="0.01" placeholder="0.00"
+                   aria-describedby="amount-hint error-message">
+          </div>
+          <p class="hint" id="amount-hint">Enter an amount in Indian Rupees (INR).</p>
+        </div>
+
+        <div id="error-message" class="alert" role="alert" aria-live="polite"></div>
+        <button class="generate" type="submit">Generate QR Code →</button>
+      </form>
+
+      <section id="result" class="result" aria-live="polite" aria-label="Generated payment QR">
+        <div class="scan-title">Scan to pay</div>
+        <div id="display-amount" class="result-amount"></div>
+        <div id="display-upi" class="result-upi"></div>
+        <div class="qr-frame"><div id="qrcode" aria-label="UPI payment QR code"></div></div>
+        <p class="qr-help">Open any UPI app and scan this code to make the payment.</p>
+        <div class="actions">
+          <button id="download-btn" class="download" type="button">↓ Download QR</button>
+          <button id="share-btn" class="share" type="button">↗ Share QR</button>
+        </div>
+      </section>
+    </section>
+
+    <p class="footer">Important: This tool only creates a UPI payment QR. It does not collect payments or verify whether a payment was successful. Always confirm payment in your UPI app or bank account.</p>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      const form = document.getElementById("qr-form");
+      const upiInput = document.getElementById("upi");
+      const amountInput = document.getElementById("amount");
+      const errorBox = document.getElementById("error-message");
+      const result = document.getElementById("result");
+      const qrContainer = document.getElementById("qrcode");
+      const displayAmount = document.getElementById("display-amount");
+      const displayUpi = document.getElementById("display-upi");
+      const downloadButton = document.getElementById("download-btn");
+      const shareButton = document.getElementById("share-btn");
+
+      let currentUri = "";
+      let qrReady = false;
+      let qrLibraryReady = typeof window.QRCode !== "undefined";
+
+      // Load QRCode.js dynamically so a CDN outage can be reported in the form.
+      function loadQrLibrary() {
+        if (qrLibraryReady) return Promise.resolve();
+        if (window.__qrLibraryPromise) return window.__qrLibraryPromise;
+        window.__qrLibraryPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+          script.async = true;
+          script.onload = () => {
+            if (typeof window.QRCode === "function") {
+              qrLibraryReady = true;
+              resolve();
+            } else {
+              reject(new Error("QR code library did not initialize."));
+            }
+          };
+          script.onerror = () => reject(new Error("QR code library could not be loaded."));
+          document.head.appendChild(script);
+        });
+        return window.__qrLibraryPromise;
+      }
+
+      function showError(message, field) {
+        errorBox.textContent = message;
+        errorBox.classList.add("show");
+        result.classList.remove("show");
+        if (field) field.focus();
+      }
+      function clearError() {
+        errorBox.textContent = "";
+        errorBox.classList.remove("show");
+      }
+      function formatRupees(value) {
+        return new Intl.NumberFormat("en-IN", {
+          style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2
+        }).format(value);
+      }
+      function getQrImageDataUrl() {
+        const canvas = qrContainer.querySelector("canvas");
+        if (canvas) return canvas.toDataURL("image/png");
+        const image = qrContainer.querySelector("img");
+        if (image && image.complete && image.naturalWidth > 0) {
+          const canvasCopy = document.createElement("canvas");
+          canvasCopy.width = image.naturalWidth;
+          canvasCopy.height = image.naturalHeight;
+          const context = canvasCopy.getContext("2d");
+          context.drawImage(image, 0, 0);
+          return canvasCopy.toDataURL("image/png");
+        }
+        return null;
+      }
+      function dataUrlToFile(dataUrl) {
+        const parts = dataUrl.split(",");
+        const mime = parts[0].match(/:(.*?);/)[1];
+        const binary = atob(parts[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new File([bytes], "upi-qr-code.png", { type: mime });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        result.classList.remove("show");
+        qrReady = false;
+
+        const upi = upiInput.value.trim();
+        const amountText = amountInput.value.trim();
+
+        // Basic UPI handle validation: local part @ provider handle.
+        const upiPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z][A-Za-z0-9.-]{1,63}$/;
+        if (!upi || !upiPattern.test(upi)) {
+          showError("Please enter a valid UPI ID, for example name@okaxis.", upiInput);
+          return;
+        }
+
+        if (!amountText || !/^(?:\d+)(?:\.\d{1,2})?$/.test(amountText)) {
+          showError("Please enter a valid amount with up to two decimal places.", amountInput);
+          return;
+        }
+        const amount = Number(amountText);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 10000000) {
+          showError("Payment amount must be between ₹0.01 and ₹1,00,00,000.", amountInput);
+          return;
+        }
+
+        const formattedAmount = amount.toFixed(2);
+        const params = new URLSearchParams({
+          pa: upi,
+          pn: "UPI Payment",
+          am: formattedAmount,
+          cu: "INR"
+        });
+        currentUri = "upi://pay?" + params.toString();
+
+        try {
+          await loadQrLibrary();
+          qrContainer.replaceChildren();
+          new QRCode(qrContainer, {
+            text: currentUri,
+            width: 216,
+            height: 216,
+            colorDark: "#111111",
+            colorLight: "#FFFFFF",
+            correctLevel: QRCode.CorrectLevel.H
+          });
+          // qrcodejs creates a canvas on modern browsers and an image fallback.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          if (!getQrImageDataUrl()) {
+            throw new Error("The QR image was not created.");
+          }
+          displayAmount.textContent = formatRupees(amount);
+          displayUpi.textContent = upi;
+          qrReady = true;
+          result.classList.add("show");
+          if (window.matchMedia("(max-width: 600px)").matches) {
+            result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        } catch (error) {
+          qrContainer.replaceChildren();
+          currentUri = "";
+          showError("QR code could not be generated. Please check your internet connection and try again.");
+        }
+      });
+
+      downloadButton.addEventListener("click", () => {
+        if (!qrReady) {
+          showError("The QR image is not ready yet. Please generate your QR first.");
+          return;
+        }
+        const dataUrl = getQrImageDataUrl();
+        if (!dataUrl) {
+          showError("The QR image is not ready to download. Please generate it again.");
+          return;
+        }
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = "upi-qr-code.png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      });
+
+      shareButton.addEventListener("click", async () => {
+        if (!qrReady || !currentUri) {
+          showError("Please generate a QR code before sharing.");
+          return;
+        }
+        try {
+          const dataUrl = getQrImageDataUrl();
+          if (!dataUrl) throw new Error("QR image is not ready.");
+          const file = dataUrlToFile(dataUrl);
+          const shareData = {
+            title: "UPI Payment QR",
+            text: "Scan this QR code using any UPI app to make the payment.",
+            files: [file]
+          };
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share(shareData);
+            return;
+          }
+          if (navigator.share) {
+            await navigator.share({
+              title: "UPI Payment QR",
+              text: "UPI payment link: " + currentUri
+            });
+            return;
+          }
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(currentUri);
+            errorBox.textContent = "UPI payment link copied to clipboard.";
+            errorBox.classList.add("show");
+            return;
+          }
+          showError("Sharing and clipboard are not available in this browser. Please use Download QR.");
+        } catch (error) {
+          if (error && error.name === "AbortError") return; // User cancelled the share sheet.
+          if (navigator.clipboard && window.isSecureContext) {
+            try {
+              await navigator.clipboard.writeText(currentUri);
+              errorBox.textContent = "UPI payment link copied to clipboard.";
+              errorBox.classList.add("show");
+              return;
+            } catch (_) { /* Fall through to the download instruction. */ }
+          }
+          showError("Unable to share this QR right now. Please use Download QR.");
+        }
+      });
+
+      // Keep the form responsive to corrected values without hiding a message mid-typing.
+      [upiInput, amountInput].forEach(input => input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+      }));
+    })();
+  </script>
+  <script>
+    // Preload the QR library after page content is ready; generation still handles CDN failure.
+    window.addEventListener("load", () => {
+      if (typeof window.QRCode === "undefined") {
+        const script = document.createElement("script");
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        script.async = true;
+        script.onload = () => { if (typeof window.QRCode === "function") window.__qrPreloaded = true; };
+        script.onerror = () => { window.__qrPreloadFailed = true; };
+        document.head.appendChild(script);
+      }
+    });
+  </script>
+</body>
+</html>
